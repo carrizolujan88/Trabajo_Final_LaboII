@@ -1,0 +1,1332 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.4cm,right=2.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue}
+\setlength{\parindent}{1.1em}
+\setlength{\parskip}{0.28em}
+
+\title{\textbf{Redistribución axial de un perfil térmico no uniforme\\
+              en una barra de cobre}}
+\author{Carrizo -- Salva\\Laboratorio II -- Universidad Nacional de Salta}
+\date{2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Se estudió la redistribución axial de temperatura y el enfriamiento en una barra de cobre mediante dos ensayos con perfiles iniciales distintos. Se implementó un modelo 1D de diferencias finitas explícitas con pérdidas distribuidas, manteniendo fija la difusividad bibliográfica del material. A partir del primer ensayo se calibró un único coeficiente de pérdidas ($\beta^\star = 6{,}22 \times 10^{-4}\,\mathrm{s}^{-1}$, $\text{RMSE} = 1{,}93\,^{\circ}\mathrm{C}$), el cual se utilizó sin reajustes para predecir el segundo ensayo ($\text{RMSE} = 2{,}26\,^{\circ}\mathrm{C}$). El modelo reproduce adecuadamente el enfriamiento global de la temperatura media, pero predice una homogeneización axial más rápida que la observada. Entre las posibles causas de las discrepancias se encuentran la reconstrucción del perfil inicial, la localización y respuesta de los sensores y la hipótesis de pérdidas uniformes. Los datos disponibles no permiten separar ni jerarquizar estas contribuciones.
+\end{abstract}
+
+\section{Introducción y objetivos}
+
+La conducción de calor redistribuye la energía desde regiones de mayor hacia regiones de menor temperatura. En una barra alargada, este proceso puede aproximarse mediante un modelo unidimensional, suponiendo que los gradientes radiales son despreciables y que las pérdidas hacia el entorno pueden representarse de forma efectiva. Al retirar las fuentes de calentamiento, se produce simultáneamente una redistribución térmica axial entre zonas calientes y frías y una disminución de la energía almacenada debido a las pérdidas hacia el ambiente.
+
+En este marco, la pregunta que orienta el trabajo es: \textit{¿el modelo de conducción axial reproduce la transferencia de calor entre zonas inicialmente calientes y frías, además del enfriamiento global?} Para analizarlo, se consideran la temperatura media espacial, $\bar{T}_{\text{espacial}}(t) = \frac{1}{L}\int_0^L T(x,t)\,dx$, que permite caracterizar el nivel térmico global de la barra y su evolución, y las diferencias de temperatura entre posiciones, $\Delta T_{ij}(t) = T_i(t)-T_j(t)$, que permiten evaluar la redistribución térmica interna.
+
+El objetivo de este trabajo es determinar si un modelo unidimensional de conducción axial con pérdidas distribuidas permite describir adecuadamente tanto la transferencia térmica desde las regiones inicialmente calientes hacia las frías como el enfriamiento global del sistema. Además, se busca evaluar si el modelo permite predecir la evolución térmica de un segundo ensayo, caracterizado por un perfil inicial de temperatura diferente.
+
+\section{Montaje experimental y adquisición de datos}
+\subsection{Geometría, sensores y calentamiento}
+
+Se utilizó una barra maciza de cobre de longitud $L = (0,504 \pm 0,001)~\text{m}$, de diámetro $D = (0,0080 \pm 0,0001)~\text{m}$ y masa medida $m = (0,2240 \pm 0,0005)~\text{kg}$. La pieza se instrumentó mediante cinco sensores de temperatura LM35 (designados como A0, A1, A2, A3 y A4), apoyados directamente sobre la superficie metálica y sujetos mediante cinta de papel. La adquisición de datos se realizó mediante una placa Arduino UNO utilizando sus entradas analógicas.
+
+Para la simulación numérica se definió una grilla de $N = 21$ nodos, correspondiente a 20 intervalos de discretización. La separación espacial entre nodos adyacentes resulta:
+
+\begin{equation}
+\Delta x = \frac{L}{N-1} = \frac{0,504~\text{m}}{20} = 0,0252~\text{m}.
+\label{eq:dx}
+\end{equation}
+
+Los cinco sensores se distribuyeron a lo largo de la barra con una separación nominal de cinco intervalos de malla, de manera que sus posiciones coincidieran con los nodos numéricos $i = 0, 5, 10, 15, 20$. Esta correspondencia permite comparar directamente las temperaturas medidas experimentalmente con las obtenidas mediante la simulación en las mismas posiciones. Las posiciones indicadas son nominales, ya que fueron determinadas a partir de la discretización numérica y no mediante mediciones independientes.
+
+Durante el montaje se mantuvo una disposición aproximadamente equiespaciada de los cinco LM35 sobre la barra. Sin embargo, no se registraron mediciones independientes de la coordenada axial de cada sensor respecto de un extremo ni de la incertidumbre asociada a su ubicación. La información disponible consiste en la longitud total medida, el orden de los sensores y su distribución aproximada; las coordenadas de la Tabla~\ref{tab:sensores} se asignaron posteriormente por conveniencia de la malla y no deben presentarse como mediciones de posición. En particular, la separación nominal de $12{,}6\,\mathrm{cm}$ no constituye una distancia verificada entre sensores. Si las posiciones efectivas difirieron de las nominales, también podría variar la temperatura numérica correspondiente a cada LM35 y la reconstrucción del perfil inicial. Sin las distancias reales no es posible cuantificar esa contribución al desacuerdo modelo--experimento.
+
+\begin{table}[H]
+\centering
+\caption{Posiciones nominales de los sensores LM35 a lo largo de la barra de cobre.}
+\label{tab:sensores}
+\begin{tabular}{cccccc}
+\hline
+\textbf{Sensor} & \textbf{A0} & \textbf{A1} & \textbf{A2} & \textbf{A3} & \textbf{A4} \\
+\hline
+\textbf{Nodo numérico ($i$)} & 0 & 5 & 10 & 15 & 20 \\
+\textbf{Posición nominal $x$ (m)} & 0,000 & 0,126 & 0,252 & 0,378 & 0,504 \\
+\hline
+\end{tabular}
+\end{table}
+
+El perfil inicial no uniforme de temperatura se generó mediante dos fuentes térmicas externas, concentradas en la región comprendida entre los sensores A3 y A4. Las zonas de calentamiento se localizaron aproximadamente a $x_1 \approx 0,4095~\text{m}$ (a $0,0315~\text{m}$ a la derecha de A3) y a $x_2 \approx 0,4725~\text{m}$ (a $0,0315~\text{m}$ a la izquierda de A4), ubicándose la fuente de mayor potencia más próxima al extremo A4. Estas posiciones corresponden a las zonas de aplicación de calor y no a puntos de medición, por lo que sus temperaturas reales durante el calentamiento no fueron registradas.
+
+La barra se colocó horizontalmente dentro de una caja o sarcófago térmico, revestido por dentro con fibra de vidrio y aislante, con el objetivo de reducir el intercambio de calor con el exterior. Para registrar la temperatura ambiente se utilizó un sensor digital DHT11 ubicado fuera de la caja. Siguiendo el criterio establecido para el trabajo experimental, la temperatura registrada por este sensor, se considera una aproximación de la temperatura del ambiente interno del sarcófago. Esta hipótesis se adopta teniendo en cuenta que la caja permanece abierta al inicio del procedimiento experimental.
+
+\subsection{Secuencia de adquisición de datos}
+
+La adquisición de datos se inició antes del retiro de las fuentes de calor, con el sarcófago térmico abierto. Aproximadamente $5~\text{s}$ después de iniciada la adquisición, se retiraron las fuentes de calentamiento y se procedió al cierre de la caja, intentando realizar ambos procedimientos simultáneamente. El registro continuó hasta completar un intervalo total de $2400~\text{s}$ (40 minutos), con un período de muestreo de $\Delta t_{\mathrm{exp}}=2~\text{s}$.
+
+Los registros experimentales originales se conservan sin modificaciones, incluyendo las mediciones obtenidas durante la etapa previa al retiro de las fuentes y durante la evolución térmica posterior, a fin de preservar la trazabilidad y reproducibilidad del procedimiento experimental.
+
+
+\subsection{Resolución de lectura e incertidumbres experimentales}
+\label{subsec:incertidumbres_instrumentales}
+En el programa de adquisición se convirtió la lectura digital de cada LM35 en temperatura empleando una referencia nominal de $V_{\mathrm{ref}}=5\,\mathrm{V}$ y la sensibilidad de $10\,\mathrm{mV}/{}^\circ\mathrm{C}$ indicada por el fabricante~\cite{ti_lm35}. La conversión utilizada puede expresarse como
+\begin{equation}
+ T_j=\frac{100\,V_{\mathrm{ref}}}{1023}\,n_j,
+ \qquad n_j\in\{0,\ldots,1023\},
+ \label{eq:temperatura_adc}
+\end{equation}
+donde $n_j$ es la cuenta del convertidor de 10 bits de Arduino Uno~\cite{arduino_adc}. El incremento nominal entre lecturas consecutivas corresponde a
+\begin{equation}
+ \Delta T_{\mathrm{ADC}}=\frac{100(5\,\mathrm{V})}{1023}
+ \simeq0{,}489\,{}^\circ\mathrm{C}.
+ \label{eq:paso_adc}
+\end{equation}
+Si se supone redondeo al nivel más cercano, la cota por cuantización es $\Delta T_{\mathrm{ADC}}/2\simeq0{,}244\,{}^\circ\mathrm{C}$; si el error se aproxima por una distribución uniforme, su incertidumbre estándar es $u_{\mathrm{cuant}}=\Delta T_{\mathrm{ADC}}/\sqrt{12}\simeq0{,}141\,{}^\circ\mathrm{C}$. Estos valores describen \emph{solo} la discretización de la lectura y no el error absoluto total de cada sensor.
+
+El error absoluto respecto de una referencia calibrada se define como
+\begin{equation}
+ e_{\mathrm{abs},j}=\left|T_{j,\mathrm{medida}}-T_{j,\mathrm{ref}}\right|.
+ \label{eq:error_absoluto_lm35}
+\end{equation}
+La ficha técnica de la familia LM35 informa exactitudes que dependen de la variante y de la temperatura de funcionamiento~\cite{ti_lm35}. Sin embargo, no se dispone de la identificación documental de la variante de cada dispositivo ni de mediciones independientes contra un termómetro patrón. Por ello, no se puede determinar un error absoluto experimental individual para los cinco LM35 ni adoptar la resolución del ADC como si fuera su exactitud absoluta.
+
+Si se conocieran las contribuciones y fueran independientes, la propagación de primer orden desde la conversión de tensión sería
+\begin{equation}
+ u_{T_j}^{2}\simeq
+ \left(\frac{100V_{\mathrm{ref}}}{1023}\right)^2u_{n_j}^{2}
+ +\left(\frac{100n_j}{1023}\right)^2u_{V_{\mathrm{ref}}}^{2}
+ +u_{\mathrm{LM35},j}^{2}+u_{\mathrm{contacto},j}^{2},
+ \label{eq:incertidumbre_temperatura}
+\end{equation}
+con $u_{n_j}=1/\sqrt{12}$ bajo el supuesto de cuantización uniforme. No se evaluó numéricamente la incertidumbre total porque no se midieron la referencia real de tensión, el error individual de calibración ni los efectos de contacto y retardo. Además, el uso de una referencia eléctrica común puede correlacionar las lecturas entre canales.
+
+Para una diferencia de temperaturas, la propagación general es
+\begin{equation}
+ u^2(T_i-T_j)=u^2(T_i)+u^2(T_j)
+ -2\operatorname{Cov}(T_i,T_j).
+ \label{eq:propagacion_diferencias}
+\end{equation}
+Para la media espacial estimada a partir de cinco posiciones \emph{nominalmente} equidistantes, los pesos trapezoidales son $\mathbf{w}=(1/8,1/4,1/4,1/4,1/8)$ y
+\begin{equation}
+ u^2(\overline T_{\mathrm{exp,est}})
+ =\sum_{i=1}^{5}\sum_{j=1}^{5}w_iw_j\,\operatorname{Cov}(T_i,T_j).
+ \label{eq:propagacion_media}
+\end{equation}
+Estas expresiones solo describen la parte instrumental: las coordenadas axiales reales, no registradas, agregan una incertidumbre geométrica que no puede cuantificarse con los datos disponibles.
+
+Por último, las medidas geométricas declaradas en la Sec.~2.1 permiten propagar la dispersión indicada: para $\Delta x=L/20$ se obtiene $\delta(\Delta x)=\delta L/20=0{,}00005\,\mathrm{m}$ y para $A=\pi D^2/4$ resulta $\delta A/A\simeq2\,\delta D/D\simeq2{,}5\%$. Para la masa indicada, la cota relativa sería $\delta m/m=0{,}0005/0{,}2240\simeq0{,}22\%$; en este modelo la densidad se tomó de bibliografía y no se estimó a partir de esa masa. Se interpreta aquí cada $\pm$ como una cota de medición; su procedencia metrológica no fue documentada y no debe confundirse con una incertidumbre estándar. Estas propagaciones tampoco sustituyen la incertidumbre sobre las posiciones físicas de los sensores.
+
+\section{Modelo fisico y formulacion matematica}
+\label{sec:modelo_fisico}
+
+\subsection{Sistema estudiado e hipotesis}
+
+En funcion del objetivo planteeado y para formular matemáticamente el sistema estudiado, se adoptan las siguientes hipótesis:
+
+\begin{itemize}
+    \item La barra se aproxima como un sólido homogéneo e isotrópico, con propiedades térmicas constantes en el intervalo de temperaturas estudiado.
+
+    \item La temperatura se representa mediante una única función axial $T(x,t)$, con $0 \leq x \leq L$. Se desprecian las variaciones radiales en el interior de cada sección transversal.
+
+    \item El modelo se aplica después de retirar las fuentes de calentamiento y cerrar el sarcófago térmico. En esta etapa no existe aporte externo de calor por las fuentes.
+
+    \item Las pérdidas hacia el entorno se representan por un único coeficiente efectivo, uniforme a lo largo de la barra.
+
+    \item Las dos caras terminales se consideran aproximadamente aisladas respecto del flujo axial: se emplean condiciones de Neumann homogéneas.
+
+    \item Por indicación del docente, se supone que la temperatura del aire en el interior del sarcófago coincide aproximadamente con la medida por el DHT11, ubicado fuera de la caja:
+    \[
+    T_\infty(t) \simeq T_{\mathrm{DHT11}}(t).
+    \]
+\end{itemize}
+
+Esta última igualdad es una hipótesis de modelización y no una medición independiente de la temperatura interior. Asimismo, los efectos de convección, radiación y apoyos quedan agrupados en las pérdidas efectivas; no se identifican por separado.
+
+La aproximación unidimensional se fundamenta en las dimensiones de la barra y en la diferencia entre las escalas temporales de difusión radial y axial. A partir de los valores bibliográficos del cobre, $k = 400~\text{W/(m K)}$, $\rho = 8960~\text{kg/m}^3$ y $c_p = 385~\text{J/(kg K)}$
+\textbf{\cite{cobre_propiedades}}, se calcula la difusividad térmica como
+
+\begin{equation}
+    \alpha = \frac{k}{\rho c_p}
+    \approx 1,15955 \times 10^{-4}~\text{m}^2/\text{s}.
+\end{equation}
+
+Considerando el radio de la barra, $R = 0,004~\text{m}$, la escala temporal característica de difusión radial puede estimarse mediante
+
+\begin{equation}
+    \tau_r = \frac{R^2}{\alpha}
+    \approx 0,14~\text{s},
+\end{equation}
+
+mientras que la escala temporal del primer modo difusivo axial, para una barra con extremos aislados, resulta
+
+\begin{equation}
+    \tau_1 = \frac{L^2}{\pi^2\alpha}
+    \approx 222~\text{s}.
+\end{equation}
+
+La diferencia entre ambas escalas indica que la difusión térmica radial ocurre mucho más rápidamente que la axial. Por lo tanto, los gradientes de temperatura a través de la sección transversal tienden a reducirse en tiempos mucho menores que los necesarios para observar cambios significativos a lo largo de la barra. Esto permite considerar, como primera aproximación, una temperatura dependiente únicamente de la posición axial y del tiempo, $T(x,t)$. Sin embargo, esta hipótesis puede verse afectada durante el calentamiento localizado y por las condiciones de contacto con los elementos del montaje.
+
+En cuanto al intercambio térmico con el entorno, la barra se encuentra dentro de un sarcófago revestido con fibra de vidrio, cuyo aislamiento reduce las pérdidas de calor, aunque no las elimina completamente. Pueden persistir intercambios térmicos con el aire y las paredes de la caja, así como a través de los apoyos y los contactos con otros elementos. Estos efectos se representan, de manera simplificada, mediante un coeficiente global de pérdidas efectivas $\beta$, definido como
+
+\begin{equation}
+    \beta = \frac{h_{\text{ef}}P}{\rho c_p A},
+\end{equation}
+
+donde $h_{\text{ef}}$ reúne de manera efectiva los mecanismos de intercambio térmico considerados en el modelo, $P$ es el perímetro de la sección transversal y $A$ su área.
+
+Por otra parte, los apoyos de la barra pueden introducir pérdidas localizadas por conducción hacia la estructura sobre la que se encuentra, mientras que las caras terminales también pueden intercambiar calor con el aire interno del sarcófago. En el modelo se consideran inicialmente extremos adiabáticos, es decir,
+
+\begin{equation}
+\left.\frac{\partial T}{\partial x}\right|_{x=0,L}=0,
+\end{equation}
+
+aunque esta condición constituye una simplificación que podría no representar completamente las pérdidas en las puntas. Asimismo, los sensores LM35 utilizados para registrar la temperatura en cinco posiciones presentan un tiempo de respuesta finito y pueden verse afectados por las condiciones de contacto con la barra. Si este retardo resulta significativo respecto de la evolución térmica estudiada, las temperaturas medidas podrían diferir de las temperaturas reales del cobre, constituyendo otra posible fuente de discrepancia entre el modelo y los resultados experimentales.
+
+\subsection{Almacenamiento de energia y ley de Fourier}
+
+La energia interna almacenada en un segmento de barra
+se relaciona con su temperatura mediante la capacidad
+calorifica. Para un volumen de control de longitud
+$\Delta x$ y seccion transversal constante $A$, el balance
+energetico se escribe como
+\begin{equation}
+\frac{dU}{dt}
+=\dot Q_{\mathrm{entrada}}-\dot Q_{\mathrm{salida}}
+-\dot Q_{\mathrm{perdidas}}.
+\label{eq:balance_general_barra}
+\end{equation}
+
+Con propiedades constantes, la tasa de acumulacion de
+energia se aproxima por
+\begin{equation}
+\frac{dU}{dt}
+\simeq \rho c_p A\Delta x\,\frac{\partial T}{\partial t},
+\label{eq:acumulacion_barra}
+\end{equation}
+donde $\rho$ es la densidad, $c_p$ la capacidad calorifica
+especifica y $k$ la conductividad termica del cobre.
+
+La ley de Fourier relaciona el flujo superficial axial
+con el gradiente de temperatura:
+\begin{equation}
+q_x(x,t)=-k\frac{\partial T}{\partial x},
+\qquad [q_x]=\mathrm{W/m^2}.
+\label{eq:fourier_barra}
+\end{equation}
+La potencia conducida a traves de una seccion de la barra
+es $\dot Q_x=Aq_x$. El signo negativo expresa que la
+energia se transfiere hacia las temperaturas menores.
+
+\subsection{Perdidas distribuidas y ecuacion de evolucion}
+
+Para una barra cilindrica de seccion constante,
+\begin{equation}
+A=\frac{\pi D^2}{4},\qquad P=\pi D,
+\label{eq:geometria_cilindro}
+\end{equation}
+donde $P$ es el perimetro lateral.
+La potencia termica cedida al entorno por un segmento
+$\Delta x$ se aproxima mediante
+\begin{equation}
+\dot Q_{\mathrm{perdidas}}
+=h_{\mathrm{ef}}P\Delta x\,[T(x,t)-T_\infty(t)].
+\label{eq:perdidas_distribuidas}
+\end{equation}
+El coeficiente $h_{\mathrm{ef}}$ representa un intercambio
+equivalente y no debe interpretarse como una medida
+independiente de conveccion pura.
+
+Al sustituir la ley de Fourier y las perdidas distribuidas
+en el balance de un segmento se obtiene
+\begin{equation}
+\rho c_p A\Delta x\,\frac{\partial T}{\partial t}
+\simeq kA\Delta x\,\frac{\partial^2T}{\partial x^2}
+-h_{\mathrm{ef}}P\Delta x\,[T-T_\infty(t)].
+\label{eq:balance_diferencial_barra}
+\end{equation}
+Dividiendo por $\rho c_p A\Delta x$ y tomando el limite
+diferencial, resulta
+\begin{equation}
+\boxed{
+\frac{\partial T}{\partial t}
+=\alpha\frac{\partial^2T}{\partial x^2}
+-\beta[T-T_\infty(t)]
+}
+\label{eq:modelo_barra}
+\end{equation}
+con
+\begin{equation}
+\boxed{
+\alpha=\frac{k}{\rho c_p},\qquad
+\beta=\frac{h_{\mathrm{ef}}P}{\rho c_p A}
+=\frac{4h_{\mathrm{ef}}}{\rho c_pD}
+},
+\label{eq:alpha_beta}
+\end{equation}
+donde $[\alpha]=\mathrm{m^2/s}$ y
+$[\beta]=\mathrm{s^{-1}}$.
+
+En el estudio se mantiene fija la difusividad $\alpha$
+calculada a partir de propiedades bibliograficas del cobre.
+El parametro $\beta\geq0$ se determinara mediante un
+unico ajuste a las temperaturas del primer ensayo.
+Este mismo valor se conservara sin reajuste para la
+prediccion del segundo ensayo.
+
+\subsection{Condiciones de borde de Neumann}
+
+Se supone que el flujo conductivo axial a traves de
+ambas caras terminales es despreciable:
+\begin{equation}
+q_x(0,t)=q_x(L,t)=0.
+\label{eq:flujo_extremos}
+\end{equation}
+Segun la ley de Fourier, para $k>0$ esto equivale a
+\begin{equation}
+\boxed{
+\left.\frac{\partial T}{\partial x}\right|_{x=0}=0,
+\qquad
+\left.\frac{\partial T}{\partial x}\right|_{x=L}=0
+}.
+\label{eq:neumann_extremos}
+\end{equation}
+
+Las condiciones de Neumann homogeneas representan
+{ausencia de flujo axial por los extremos}; no
+implican ausencia total de intercambio termico con el
+entorno, pues el termino distribuido de la
+Ec.~\eqref{eq:modelo_barra} continua actuando.
+
+\subsection{Condicion inicial a partir de las mediciones}
+
+El calentamiento de la barra comienza antes de iniciar
+la adquisicion. Cuando esta ya presenta un perfil
+termico no uniforme, se comienza a registrar la
+secuencia experimental $T_j^{\mathrm{exp}}(t_{\mathrm{exp}})$,
+con $j=1,\ldots,5$.
+
+Durante el primer ensayo, para modelar exclusivamente la
+etapa sin calentamiento activo se introduce un instante
+$t_\star$ posterior al cierre y el nuevo tiempo
+\begin{equation}
+t=t_{\mathrm{exp}}-t_\star.
+\label{eq:origen_tiempo}
+\end{equation}
+En el analisis preliminar se emplea
+$t_\star=8\,\mathrm{s}$ como hipotesis operativa,
+que debera acompanarse de un estudio de sensibilidad
+respecto de este instante.
+
+La condicion inicial queda definida por
+\begin{equation}
+T(x,0)=T_0(x).
+\label{eq:condicion_inicial_barra}
+\end{equation}
+El perfil $T_0(x)$ se reconstruye a partir de las
+cinco temperaturas registradas en $t_\star$ mediante
+interpolacion lineal por tramos. Entre dos sensores
+situados en $x_j$ y $x_{j+1}$,
+\begin{equation}
+T_0(x)=T_j^{\mathrm{exp}}(t_\star)
++\frac{T_{j+1}^{\mathrm{exp}}(t_\star)
+       -T_j^{\mathrm{exp}}(t_\star)}{x_{j+1}-x_j}
+       (x-x_j),
+\quad x_j\leq x\leq x_{j+1}.
+\label{eq:interpolacion_lineal_barra}
+\end{equation}
+
+Esta reconstruccion es continua y reproduce los valores
+en las posiciones medidas. Sin embargo, su derivada espacial
+puede ser discontinua en las posiciones de los sensores.
+Por ello, no determina posibles
+maximos o minimos no observados entre sensores. Esta
+limitacion es especialmente relevante en el tramo donde
+se aplicaron las fuentes termicas. Se analizara la
+sensibilidad de los resultados a la interpolacion inicial.
+
+\subsection{Balance energetico global y temperatura media}
+
+Para una temperatura de referencia fija $T_{\mathrm{ref}}$,
+la energia termica relativa almacenada en la barra es
+\begin{equation}
+E(t)=\rho c_p A\int_0^L
+[T(x,t)-T_{\mathrm{ref}}] \, dx.
+\label{eq:energia_barra}
+\end{equation}
+Integrando la Ec.~\eqref{eq:modelo_barra} en el dominio
+y usando las condiciones de Neumann, se deduce
+\begin{equation}
+\begin{aligned}
+\frac{dE}{dt}
+&=\rho c_p A\alpha
+\left[\frac{\partial T}{\partial x}\right]_{0}^{L}
+-\rho c_p A\beta\int_0^L[T-T_\infty(t)]\,dx\\
+&=-\rho c_p A\beta\int_0^L[T-T_\infty(t)]\,dx.
+\end{aligned}
+\label{eq:balance_global_barra}
+\end{equation}
+
+Definiendo la temperatura media espacial como
+\begin{equation}
+\overline{T}(t)=\frac{1}{L}\int_0^L T(x,t)\,dx,
+\label{eq:media_espacial_barra}
+\end{equation}
+se obtiene
+\begin{equation}
+\boxed{
+\frac{d\overline{T}}{dt}
+=-\beta[\overline{T}(t)-T_\infty(t)]
+}.
+\label{eq:media_evolucion_barra}
+\end{equation}
+
+Por tanto, en el caso ideal $\beta=0$, el modelo
+conserva la energia termica y la temperatura media
+espacial. Cuando $\beta>0$ y la barra esta en promedio
+mas caliente que el ambiente, la energia disminuye.
+
+La media espacial no debe confundirse con el promedio
+aritmetico de las cinco lecturas LM35. En la simulacion
+se calculara mediante integracion numerica del perfil
+axial, respetando las medias celdas de los extremos.
+La disminucion de las diferencias entre sensores se
+evaluara por separado para caracterizar la redistribucion
+axial, no solamente la perdida global de energia.
+
+\section{Metodo numerico y discretizacion}
+\label{sec:metodo_numerico}
+
+\subsection{Malla espacial y volumenes de control}
+
+Se discretiza el dominio $0\leq x\leq L$ mediante $N=21$ nodos,
+incluidos los dos extremos de la barra. La malla es uniforme:
+\begin{equation}
+ x_i=i\,\Delta x, \qquad i=0,\ldots,N-1, \qquad
+ \Delta x=\frac{L}{N-1}=\frac{0{,}504\,\mathrm{m}}{20}
+ =0{,}0252\,\mathrm{m}.
+ \label{eq:malla_espacial_barra}
+\end{equation}
+Las posiciones de los cinco sensores LM35 se asocian con los nodos
+$i=0,5,10,15,20$, respectivamente. De este modo, la separacion
+nominal entre sensores consecutivos es $5\Delta x=0{,}126\,\mathrm{m}$.
+
+Se construyen volumenes de control alrededor de los nodos. Para los
+19 nodos interiores, $i=1,\ldots,N-2$, cada volumen tiene longitud
+$\Delta x$; los dos nodos extremos representan una media celda.
+Por lo tanto,
+\begin{equation}
+ V_i=\begin{cases}
+ A\Delta x/2, &i=0\ \text{o}\ i=N-1,\\
+ A\Delta x, &1\leq i\leq N-2.
+ \end{cases}
+ \label{eq:volumenes_barra}
+\end{equation}
+La suma de estos volumenes es $\sum_iV_i=AL$, es decir, cubren
+exactamente la barra. Esta eleccion es importante: en los extremos
+hay menor capacidad termica, pero tambien menor superficie lateral
+de intercambio con el ambiente.
+
+\subsection{Balance energetico de un nodo interior}
+
+Segun la ley de Fourier, la potencia conductiva transferida entre
+dos nodos consecutivos puede escribirse como
+\begin{equation}
+ \Phi_{i\to i+1}^{n}
+ =\frac{kA}{\Delta x}(T_i^n-T_{i+1}^n),
+ \qquad G=\frac{kA}{\Delta x},
+ \label{eq:conductancia_barra}
+\end{equation}
+donde $G$ es la conductancia termica entre nodos,
+$[G]=\mathrm{W/K}$. El mismo flujo aparece con signos opuestos
+en los balances de dos volumenes vecinos, garantizando
+conservacion local de la energia.
+
+Para un nodo interior, la acumulacion termica equivale a la
+conduccion neta desde sus dos vecinos menos las perdidas
+laterales distribuidas:
+\begin{equation}
+ \rho c_p A\Delta x\,\frac{dT_i}{dt}
+ =\frac{kA}{\Delta x}(T_{i-1}-T_i)
+ +\frac{kA}{\Delta x}(T_{i+1}-T_i)
+ -h_{\mathrm{ef}}P\Delta x\,[T_i-T_\infty(t)].
+ \label{eq:balance_nodo_interior_barra}
+\end{equation}
+Dividiendo por la capacidad termica del volumen y usando
+$\alpha=k/(\rho c_p)$ y
+$\beta=h_{\mathrm{ef}}P/(\rho c_pA)$, se obtiene
+\begin{equation}
+ \boxed{\frac{dT_i}{dt}
+ =\frac{\alpha}{\Delta x^2}
+ \left(T_{i-1}-2T_i+T_{i+1}\right)
+ -\beta[T_i-T_\infty(t)],\quad 1\leq i\leq N-2.}
+ \label{eq:ode_interior_barra}
+\end{equation}
+La combinacion de temperaturas vecinas corresponde asimismo
+a la aproximacion de diferencias finitas centradas
+$\partial_{xx}T(x_i,t)\approx
+(T_{i-1}-2T_i+T_{i+1})/\Delta x^2$.
+La formulacion por volumenes de control permite interpretar
+esa expresion como un balance de flujos conservativo.
+
+\subsection{Balance de los extremos y Neumann homogenea}
+
+En el extremo izquierdo, la condicion de Neumann
+\eqref{eq:neumann_extremos} establece que la potencia conductiva
+que atraviesa la cara terminal es nula. El volumen de control
+contiene solamente $A\Delta x/2$ y tiene un unico vecino:
+\begin{equation}
+ \rho c_p\frac{A\Delta x}{2}\frac{dT_0}{dt}
+ =\frac{kA}{\Delta x}(T_1-T_0)
+ -h_{\mathrm{ef}}P\frac{\Delta x}{2}(T_0-T_\infty).
+ \label{eq:balance_izquierdo_barra}
+\end{equation}
+En el extremo derecho se aplica el balance analogo.
+Al dividir por la capacidad termica de cada medio volumen,
+ambos extremos quedan descritos por
+\begin{align}
+ \boxed{\frac{dT_0}{dt}}
+ &=\frac{2\alpha}{\Delta x^2}(T_1-T_0)
+ -\beta(T_0-T_\infty),
+ \label{eq:ode_izquierdo_barra}\\
+ \boxed{\frac{dT_{N-1}}{dt}}
+ &=\frac{2\alpha}{\Delta x^2}(T_{N-2}-T_{N-1})
+ -\beta(T_{N-1}-T_\infty).
+ \label{eq:ode_derecho_barra}
+\end{align}
+El factor $2$ en la conduccion surge del medio volumen de
+almacenamiento. En cambio, el termino de perdidas mantiene
+el mismo coeficiente $\beta$, porque tanto la capacidad
+termica como la superficie lateral del extremo son la mitad.
+No se imponen temperaturas fijas en las puntas ni se introducen
+condiciones de Robin.
+
+\subsection{Discretizacion temporal: Euler explicito}
+
+El instante de simulacion se mide desde el origen definido en
+\eqref{eq:origen_tiempo}. Se utiliza $t_n=n\Delta t_{\mathrm{num}}$
+y se aproxima la derivada temporal mediante Euler hacia adelante:
+\begin{equation}
+ \frac{dT_i}{dt}\bigg|_{t_n}
+ \approx\frac{T_i^{n+1}-T_i^n}{\Delta t_{\mathrm{num}}}.
+ \label{eq:euler_temporal_barra}
+\end{equation}
+Todos los intercambios se evalúan con las temperaturas ya
+conocidas en $t_n$. Definiendo los numeros adimensionales
+\begin{equation}
+ r=\frac{\alpha\Delta t_{\mathrm{num}}}{\Delta x^2},
+ \qquad s=\beta\Delta t_{\mathrm{num}},
+ \label{eq:r_s_barra}
+\end{equation}
+se obtiene, para los nodos interiores,
+\begin{equation}
+ \boxed{T_i^{n+1}=T_i^n
+ +r\left(T_{i-1}^{n}-2T_i^n+T_{i+1}^{n}\right)
+ -s\left(T_i^n-T_\infty^n\right),}
+ \quad 1\leq i\leq N-2.
+ \label{eq:euler_interior_barra}
+\end{equation}
+Para los extremos,
+\begin{align}
+ T_0^{n+1}
+ &=T_0^n+2r(T_1^n-T_0^n)-s(T_0^n-T_\infty^n),
+ \label{eq:euler_izquierdo_barra}\\
+ T_{N-1}^{n+1}
+ &=T_{N-1}^n+2r(T_{N-2}^n-T_{N-1}^n)
+ -s(T_{N-1}^n-T_\infty^n).
+ \label{eq:euler_derecho_barra}
+\end{align}
+Se calculan simultaneamente los $N$ valores nuevos a partir del
+vector anterior; no se necesita resolver un sistema algebraico
+de temperaturas desconocidas en cada paso. Esta es la distincion
+entre la evolucion explicita adoptada y los esquemas implicitos
+estudiados en clase.
+
+El intervalo de adquisicion experimental es
+$\Delta t_{\mathrm{med}}=2\,\mathrm{s}$, mientras que
+$\Delta t_{\mathrm{num}}$ es una eleccion numerica independiente.
+Para la simulacion principal se usa tambien
+$\Delta t_{\mathrm{num}}=2\,\mathrm{s}$, pero las pruebas de
+refinamiento pueden requerir pasos numericos menores sin
+modificar los datos experimentales.
+
+\subsection{Restriccion suficiente de estabilidad}
+
+Reordenando la ecuacion interior \eqref{eq:euler_interior_barra},
+\begin{equation}
+ T_i^{n+1}
+ =rT_{i-1}^n+(1-2r-s)T_i^n+rT_{i+1}^n
+ +sT_\infty^n.
+ \label{eq:pesos_euler_barra}
+\end{equation}
+En las ecuaciones de los extremos, el peso del vecino es
+$2r$ y el de la temperatura del extremo es igualmente
+$1-2r-s$. Si $\alpha\geq0$ y $\beta\geq0$, una condicion
+suficiente para que todos los pesos sean no negativos y
+no se generen oscilaciones por combinaciones de pesos
+negativos es
+\begin{equation}
+ \boxed{2r+s\leq1}
+ \qquad\Longleftrightarrow\qquad
+ \boxed{\Delta t_{\mathrm{num}}\leq
+ \frac{1}{2\alpha/\Delta x^2+\beta}}.
+ \label{eq:estabilidad_barra}
+\end{equation}
+Esta condicion incluye el termino de perdidas y el
+tratamiento de ambos extremos mediante medios volumenes.
+Es una condicion suficiente de monotonicidad; no sustituye
+la comprobacion de precision por refinamiento.
+
+Con los parametros de la barra,
+$\alpha=1{,}15955\times10^{-4}\,\mathrm{m^2/s}$ y
+$\Delta x=0{,}0252\,\mathrm{m}$. Como ejemplo, con el
+valor preliminar calibrado en el primer ensayo,
+$\beta=6{,}21735\times10^{-4}\,\mathrm{s^{-1}}$,
+se obtiene
+\begin{equation}
+ \Delta t_{\max}\approx2{,}734\,\mathrm{s},\qquad
+ r\approx0{,}36519,\qquad s\approx0{,}0012435,
+ \label{eq:valores_estabilidad_barra}
+\end{equation}
+y por tanto $2r+s\approx0{,}73163<1$ para
+$\Delta t_{\mathrm{num}}=2\,\mathrm{s}$. El paso utilizado
+satisface el criterio suficiente. Si se refina la malla,
+se debe volver a calcular el paso admisible, porque el
+termino conductivo crece como $1/\Delta x^2$.
+
+\subsection{Energia discreta y comprobacion del balance global}
+
+Para verificar que las transferencias entre nodos se
+cancelan correctamente, se define la energia relativa
+a una temperatura de referencia constante $T_{\mathrm{ref}}$:
+\begin{equation}
+ E^n=\rho c_pA\Delta x
+ \sum_{i=0}^{N-1}w_i(T_i^n-T_{\mathrm{ref}}),
+ \qquad
+ w_i=\begin{cases}
+ 1/2,&i=0\ \text{o}\ i=N-1,\\
+ 1,&\text{en los demas nodos}.
+ \end{cases}
+ \label{eq:energia_discreta_barra}
+\end{equation}
+La temperatura media espacial se aproxima mediante
+\begin{equation}
+ \overline{T}^{\,n}
+ =\frac{\Delta x}{L}\sum_{i=0}^{N-1}w_iT_i^n
+ =\frac{1}{N-1}\sum_{i=0}^{N-1}w_iT_i^n.
+ \label{eq:media_discreta_barra}
+\end{equation}
+Esta es una media ponderada por volumenes; no coincide
+necesariamente con el promedio aritmetico de los cinco LM35.
+Al sumar los balances discretos ponderados, las potencias
+conductivas internas se cancelan exactamente. Por ello,
+\begin{equation}
+ \boxed{
+ \frac{E^{n+1}-E^n}{\Delta t_{\mathrm{num}}}
+ =-\rho c_pAL\,\beta\left(\overline{T}^{\,n}-T_\infty^n\right).}
+ \label{eq:balance_global_discreto_barra}
+\end{equation}
+En particular, si $\beta=0$ las condiciones de Neumann
+implican $E^{n+1}=E^n$ (salvo el redondeo numerico).
+Esta identidad comprueba el balance global del algoritmo,
+pero por si sola no demuestra que el modelo represente
+correctamente el experimento. La solucion modal conocida
+y los estudios de refinamiento espacial y temporal se
+presentaran en la siguiente seccion.
+
+\section{Verificación numérica}
+\label{sec:verificacion_numerica}
+
+Antes de comparar la simulación con las temperaturas medidas, se verifica
+que la discretización reproduce correctamente la ecuación propuesta y
+sus condiciones de borde. Las pruebas se realizan sobre casos de
+referencia cuya solución o balance energético se conoce con
+independencia de los datos experimentales. De este modo se distingue
+la verificación numérica de la posterior comparación
+experimental. Se sigue el criterio de conservación y refinamiento
+presentado en las clases 11 y 12.
+
+\subsection{Solución modal conocida con extremos aislados}
+\label{subsec:verificacion_modo}
+
+Se considera inicialmente el caso ideal sin pérdidas, $\beta=0$, con
+las condiciones de Neumann homogéneas de la
+Ec.~\eqref{eq:neumann_extremos}. Se propone el perfil de prueba
+\begin{equation}
+ T(x,0)=T_m+A_m\cos\!\left(\frac{\pi x}{L}\right),
+ \qquad T_m=30\,^{\circ}\mathrm{C},\qquad
+ A_m=12\,^{\circ}\mathrm{C}.
+ \label{eq:verif_perfil_modal}
+\end{equation}
+Los valores $T_m$ y $A_m$ son parámetros de una prueba matemática;
+no representan temperaturas medidas. Este perfil cumple
+$\partial T/\partial x=0$ en $x=0$ y $x=L$. La solución exacta de la
+ecuación de conducción sin pérdidas es
+\begin{equation}
+ \boxed{
+ T_{\mathrm{ex}}(x,t)=T_m+A_m\cos\!\left(\frac{\pi x}{L}\right)
+ \exp\!\left[-\alpha\left(\frac{\pi}{L}\right)^2t\right].
+ }
+ \label{eq:verif_solucion_modal}
+\end{equation}
+Esta expresión permite comprobar simultáneamente el tratamiento de
+los extremos, la conducción axial y la evolución temporal.
+Se define el error máximo a un instante fijo $t_f$ como
+\begin{equation}
+ \varepsilon_{\infty}(t_f)=
+ \max_{0\le i<N}\bigl|T_i^{\mathrm{num}}(t_f)
+                 -T_{\mathrm{ex}}(x_i,t_f)\bigr|.
+ \label{eq:verif_error_modal}
+\end{equation}
+
+\subsection{Refinamiento espacial}
+\label{subsec:verificacion_espacial}
+
+Para examinar el efecto de la separación nodal se mantiene el mismo
+problema físico, con $L$, $\alpha$, $\beta=0$ y el perfil modal
+inalterados. Se comparan $N=11$, $21$ y $41$ nodos a
+$t_f=240\,\mathrm{s}$. Se utiliza un paso temporal pequeño y común,
+$\Delta t_{\mathrm{num}}=0{,}05\,\mathrm{s}$, que satisface la
+restricción de estabilidad para las tres mallas.
+
+\begin{table}[H]
+\centering
+\caption{Refinamiento espacial para el modo conocido de la
+Ec.~\eqref{eq:verif_solucion_modal}, evaluado a $t_f=240\,\mathrm{s}$.}
+\label{tab:verif_ref_espacial}
+\begin{tabular}{rrrr}
+\toprule
+Nodos $N$ & $\Delta x$ (m) & $\Delta t_{\mathrm{num}}$ (s)
+& $\varepsilon_{\infty}$ ($^{\circ}$C) \\
+\midrule
+11 & $0{,}0504$ & $0{,}05$ & $0{,}035744$ \\
+21 & $0{,}0252$ & $0{,}05$ & $0{,}008556$ \\
+41 & $0{,}0126$ & $0{,}05$ & $0{,}001767$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+El error disminuye al aumentar la resolución espacial, de manera
+compatible con el comportamiento esperado de una aproximación
+centrada de segundo orden en espacio. Como el paso temporal no es
+nulo, en las mallas más finas también puede apreciarse la
+contribución del error temporal. La malla principal del experimento
+tiene $N=21$ nodos; las mallas adicionales se usan solamente para
+verificación.
+
+\subsection{Refinamiento temporal de Euler explícito}
+\label{subsec:verificacion_temporal}
+
+Para aislar el error temporal se fija $N=21$ y se compara la
+solución numérica con la solución semidiscreta: aquella en
+la que el espacio ya fue discretizado, pero el tiempo todavía es
+continuo. Para el modo de la Ec.~\eqref{eq:verif_perfil_modal},
+esta referencia es
+\begin{equation}
+ T_{h}(x_i,t)=T_m+A_m\cos\!\left(\frac{\pi x_i}{L}\right)
+ e^{-\lambda_h t},\qquad
+ \lambda_h=\frac{4\alpha}{\Delta x^2}
+ \sin^2\!\left(\frac{\pi}{2(N-1)}\right).
+ \label{eq:verif_modo_semidiscreto}
+\end{equation}
+La expresión utiliza exactamente el operador espacial con medios
+volúmenes de control en los extremos; así, la comparación no
+confunde el error temporal con el de discretización espacial.
+Se define
+\begin{equation}
+ \varepsilon_{\infty,t}(t_f)=
+ \max_i|T_i^{\mathrm{num}}(t_f)-T_h(x_i,t_f)|.
+ \label{eq:verif_error_temporal}
+\end{equation}
+
+\begin{table}[H]
+\centering
+\caption{Refinamiento temporal del esquema explícito con
+$N=21$, $\beta=0$ y $t_f=240\,\mathrm{s}$.}
+\label{tab:verif_ref_temporal}
+\begin{tabular}{rr}
+\toprule
+$\Delta t_{\mathrm{num}}$ (s) &
+$\varepsilon_{\infty,t}$ ($^{\circ}$C) \\
+\midrule
+$2{,}00$ & $0{,}019860$ \\
+$1{,}00$ & $0{,}009912$ \\
+$0{,}50$ & $0{,}004952$ \\
+$0{,}25$ & $0{,}002475$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Al dividir el paso temporal por dos, el error se reduce
+aproximadamente a la mitad, de acuerdo con el orden global uno
+de Euler hacia adelante. Todos los pasos usados cumplen el criterio
+de estabilidad de la Ec.~\eqref{eq:estabilidad_barra}. Esta prueba
+muestra que la estabilidad y la precisión son cuestiones distintas:
+un avance estable todavía puede presentar error de discretización.
+
+\subsection{Conservación de energía sin pérdidas}
+\label{subsec:verificacion_energia}
+
+Para $\beta=0$ y extremos con flujo axial nulo, el balance global
+\eqref{eq:balance_global_discreto_barra} predice conservación de la
+energía. Se comprueba con un perfil inicial no uniforme de prueba:
+\begin{equation}
+ T(x,0)=20+30\exp\!\left[-\left(\frac{x-0{,}43}{0{,}09}\right)^2\right],
+ \qquad [T]=\,^{\circ}\mathrm C,\quad [x]=\mathrm m.
+ \label{eq:verif_gaussiana}
+\end{equation}
+Se utiliza $N=21$, $\Delta t_{\mathrm{num}}=2\,\mathrm{s}$ y un
+intervalo de $2400\,\mathrm{s}$. La variación de energía
+respecto del estado inicial se calcula a partir de la media
+espacial ponderada por los volúmenes de control:
+\begin{equation}
+ \Delta E^n=\rho c_pAL\bigl(\overline T^{\,n}
+                 -\overline T^{\,0}\bigr),
+ \label{eq:verif_variacion_energia}
+\end{equation}
+con $\overline T^{\,n}$ definida en
+\eqref{eq:media_discreta_barra}. El resultado numérico fue
+\begin{equation}
+ \boxed{\max_n|\Delta E^n|=1{,}24\times10^{-12}\,\mathrm J.}
+ \label{eq:verif_resultado_energia}
+\end{equation}
+Esta desviación es compatible con errores de redondeo en doble
+precisión y verifica que la conducción entre volúmenes vecinos no
+introduce fuentes ni sumideros artificiales de energía.
+
+\subsection{Balance global al incorporar pérdidas}
+\label{subsec:verificacion_con_perdidas}
+
+La conservación de energía total no se exige cuando $\beta>0$:
+en ese caso debe cumplirse el balance de pérdidas. Para comprobarlo
+se usa el mismo perfil de prueba, $T_\infty=23\,^{\circ}\mathrm C$
+constante, $\Delta t_{\mathrm{num}}=2\,\mathrm s$ y el valor
+preliminar calibrado con el ensayo 1,
+$\beta=6{,}21735\times10^{-4}\,\mathrm{s}^{-1}$.
+Se define el residuo de balance del paso mediante
+\begin{equation}
+ R_E^n=
+ \frac{E^{n+1}-E^n}{\Delta t_{\mathrm{num}}}
+ +\rho c_pAL\,\beta\bigl(\overline T^{\,n}-T_\infty\bigr),
+ \label{eq:verif_residuo_balance}
+\end{equation}
+donde $E^n$ se obtiene de la Ec.~\eqref{eq:energia_discreta_barra}
+con una temperatura de referencia constante. En la ejecución se
+obtuvo
+\begin{equation}
+ \boxed{\max_n|R_E^n|=5{,}79\times10^{-13}\,\mathrm W.}
+ \label{eq:verif_resultado_balance_perdidas}
+\end{equation}
+Por tanto, la disminución de la energía numérica es coherente con
+el término de pérdidas distribuido implementado. Esta comprobación
+es algebraica y numérica: no demuestra por sí misma que la
+representación de las pérdidas sea físicamente exacta.
+
+\subsection{Alcance de las verificaciones}
+\label{subsec:verificacion_alcance}
+
+Las pruebas anteriores respaldan el tratamiento conservativo de los
+volúmenes de control, las condiciones de Neumann y la convergencia
+del método explícito. Como las temperaturas nuevas se calculan
+directamente a partir de las anteriores, el avance no requiere un
+proceso iterativo de resolución algebraica. El ajuste posterior del
+parámetro $\beta$ sí emplea una optimización numérica, cuya
+tolerancia se documentará aparte.
+
+Las discrepancias entre el modelo y los LM35 deben evaluarse
+separadamente: pueden incluir incertidumbre de medición, retardo de
+los sensores, reconstrucción del perfil inicial, hipótesis de
+pérdidas uniformes y diferencias entre el entorno térmico real y
+el supuesto. En consecuencia, las verificaciones de esta sección
+no sustituyen la comparación cuantitativa con el ensayo 1 ni la
+predicción independiente del ensayo 2.
+
+\section{Resultados y análisis del ensayo 1}
+\label{sec:resultados_ensayo1}
+
+\subsection{Registro experimental y redistribución del calor}
+\label{subsec:ensayo1_datos}
+
+El primer ensayo consistió en un registro de $40\,\mathrm{min}$ de la barra de cobre, con $1201$ muestras adquiridas desde $t_{\mathrm{exp}}=0$ hasta $2400\,\mathrm{s}$, separadas por $2\,\mathrm{s}$. Los cinco canales LM35 presentan registros completos; la primera medición ambiental del DHT11 no está disponible, pero sus lecturas posteriores sí lo están. La temperatura ambiente registrada durante el ensayo se mantuvo aproximadamente entre $22{,}6$ y $23{,}0\,^{\circ}\mathrm{C}$.
+
+La adquisición comenzó con la barra ya caliente y las dos fuentes todavía aplicadas entre los sensores LM35 4 y LM35 5. Las fuentes se retiraron aproximadamente $5\,\mathrm{s}$ después del inicio de adquisición; luego se cerró el sarcófago térmico. Este registro anterior al cierre se conserva como información experimental, aunque no se compara con la evolución calculada por el modelo sin fuentes.
+
+La siguiente tabla muestra dos fenómenos diferentes: la reducción de las diferencias de temperatura entre posiciones y el descenso de la temperatura promedio de los sensores. Este último promedio no equivale a la media espacial de la barra, que se estimará por integración del perfil axial.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Evolución del promedio aritmético de los cinco LM35 y del contraste térmico medido. Los tiempos se refieren al inicio de la adquisición, no al origen del modelo.}
+\label{tab:ensayo1_evolucion}
+\begin{tabular}{rrr}
+\toprule
+$t_{\mathrm{exp}}$ (min) & Promedio LM35 ($^{\circ}\mathrm{C}$) & $\max_j T_j-\min_j T_j$ ($^{\circ}\mathrm{C}$)\\
+\midrule
+0  & $40{,}08$ & $36{,}65$ \\
+5  & $38{,}13$ & $15{,}64$ \\
+10 & $35{,}19$ & $6{,}35$ \\
+20 & $30{,}50$ & $3{,}42$ \\
+30 & $27{,}86$ & $1{,}96$ \\
+40 & $25{,}81$ & $1{,}95$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.94\linewidth]{figuras_ensayo1/01_temperaturas_experimentales.png}
+\caption{Evolución de las cinco temperaturas LM35 y del ambiente registrado por el DHT11 durante los $40\,\mathrm{min}$. La marca vertical representa $t_{\mathrm{exp}}=8\,\mathrm{s}$, inicio numérico adoptado de la simulación sin fuentes.}
+\label{fig:ensayo1_experimental}
+\end{figure}
+
+Los puntos inicialmente más fríos se calientan antes de enfriarse. En las lecturas originales, el LM35 1 alcanza $32{,}75\,^{\circ}\mathrm{C}$ a los $660\,\mathrm{s}$, el LM35 2 alcanza $34{,}21\,^{\circ}\mathrm{C}$ a los $484\,\mathrm{s}$ y el LM35 3 registra $41{,}54\,^{\circ}\mathrm{C}$ a los $164\,\mathrm{s}$. Los LM35 4 y 5 registran sus valores más altos al comienzo: $54{,}25\,^{\circ}\mathrm{C}$ a los $6\,\mathrm{s}$ y $62{,}56\,^{\circ}\mathrm{C}$ a los $22\,\mathrm{s}$, respectivamente. Estos instantes de máximo se tomaron directamente de las muestras discretas y pueden fluctuar por la resolución de lectura. El calentamiento retardado de las zonas inicialmente frías es compatible con la transferencia axial desde el extremo caliente, aunque no constituye por sí mismo una determinación experimental de $\alpha$.
+
+\subsection{Selección del instante inicial y reconstrucción del perfil}
+\label{subsec:ensayo1_perfil}
+
+El modelo describe la etapa posterior al retiro de las fuentes y al cierre del recinto; no simula el calentamiento activo. Como el retiro ocurrió alrededor de $t_{\mathrm{exp}}=5\,\mathrm{s}$, se adoptó de manera operativa $t_{\star}=8\,\mathrm{s}$ y se definió $t=t_{\mathrm{exp}}-t_{\star}$ (Ec.~\eqref{eq:origen_tiempo}). Este valor no constituye una medida exacta del instante de cierre; su influencia se evaluará mediante sensibilidad.
+
+En $t_{\star}=8\,\mathrm{s}$, las temperaturas de los LM35 1 a 5 eran, respectivamente,
+\[
+(23{,}46;\ 25{,}90;\ 35{,}68;\ 53{,}76;\ 61{,}58)\,^{\circ}\mathrm{C}.
+\]
+El perfil $T(x,0)$ se construyó mediante interpolación lineal por tramos entre las cinco posiciones conocidas, y se evaluó en los $21$ nodos del modelo. En los extremos, el perfil toma directamente los valores de los LM35 1 y 5. No se supone que la temperatura real entre sensores haya seguido necesariamente esa recta, especialmente donde estuvieron las fuentes.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{figuras_ensayo1/03_perfil_inicial.png}
+\caption{Condición inicial de la simulación en $t_{\mathrm{exp}}=8\,\mathrm{s}$. Se muestra la interpolación lineal por tramos usada en el ajuste y, únicamente como prueba de sensibilidad, una interpolación suave que preserva la forma (PCHIP).}
+\label{fig:ensayo1_perfil_inicial}
+\end{figure}
+
+La estimación de la media espacial inicial, obtenida al integrar el perfil interpolado sobre la longitud $L$, es $\overline T_{\mathrm{exp,est}}(0)=39{,}465\,^{\circ}\mathrm{C}$. En cambio, el promedio aritmético de los cinco sensores es $40{,}076\,^{\circ}\mathrm{C}$. Ambos valores responden a operaciones distintas y no deben intercambiarse.
+
+\subsection{Ajuste de un único coeficiente global de pérdidas}
+\label{subsec:ensayo1_beta}
+
+Se mantuvo fija la difusividad bibliográfica $\alpha=1{,}15955\times10^{-4}\,\mathrm{m^2/s}$. El único parámetro calibrado fue el coeficiente global de pérdidas $\beta\ge0$, mediante mínimos cuadrados entre temperaturas simuladas y medidas en las posiciones de los cinco LM35. Con $M=1197$ instantes (desde $t_{\mathrm{exp}}=8\,\mathrm{s}$ hasta $2400\,\mathrm{s}$), se minimizó
+
+\begin{equation}
+J(\beta)=\frac{1}{5M}\sum_{n=1}^{M}\sum_{j=1}^{5}
+\left[T_{j,\mathrm{num}}(t_n;\beta)-T_{j,\mathrm{exp}}(t_n)\right]^2,
+\qquad \beta_\star=\underset{\beta\ge0}{\arg\min}\,J(\beta).
+\label{eq:ensayo1_coste}
+\end{equation}
+
+El resultado, empleando el perfil inicial lineal y todos los instantes posteriores al cierre adoptado, fue
+\begin{equation}
+\boxed{\beta_\star=6{,}21735\times10^{-4}\,\mathrm{s^{-1}}},
+\qquad
+\boxed{\mathrm{RMSE}_{\mathrm{ajuste}}=1{,}925\,^{\circ}\mathrm{C}}.
+\label{eq:ensayo1_beta_resultado}
+\end{equation}
+Sin pérdidas ($\beta=0$), el RMSE calculado con iguales datos y condición inicial fue $9{,}129\,^{\circ}\mathrm{C}$. La inclusión de pérdidas distribuidas es, por tanto, necesaria para representar el enfriamiento global bajo el modelo planteado.
+
+Este coeficiente tiene una escala temporal característica $\tau_\beta=1/\beta_\star\simeq26{,}8\,\mathrm{min}$, mientras que la escala del primer modo axial ideal es $\tau_{\mathrm{axial}}=L^2/(\pi^2\alpha)\simeq3{,}70\,\mathrm{min}$. Si todas las pérdidas se representasen formalmente como intercambio lateral homogéneo sobre un cilindro macizo, el coeficiente superficial equivalente sería $h_{\mathrm{ef}}=\beta_\star\rho c_p A/P\simeq4{,}29\,\mathrm{W/(m^2\,K)}$. Esta conversión no constituye una medición independiente de convección pura, ya que $\beta$ agrupa las pérdidas efectivas del montaje.
+
+Como $\Delta t=2\,\mathrm{s}$ y el límite suficiente de estabilidad con el $\beta_\star$ calibrado es $\Delta t_{\mathrm{m\acute ax}}\simeq2{,}734\,\mathrm{s}$, el cálculo experimental respeta el criterio deducido en la Ec.~\eqref{eq:estabilidad_barra}. El RMSE del ensayo 1 mide calidad de calibración, no validación independiente.
+
+\subsection{Comparación entre el modelo y experimento}
+\label{subsec:ensayo1_comparacion}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.91\linewidth,height=0.68\textheight,keepaspectratio]{figuras_ensayo1/02_comparacion_cinco_sensores.png}
+\caption{Comparación de las temperaturas medidas y calculadas en las posiciones de los cinco LM35 utilizando un solo $\beta$ para toda la barra. El tiempo se mide desde el inicio numérico adoptado.}
+\label{fig:ensayo1_comparacion}
+\end{figure}
+
+El error cuadrático medio por sensor y su sesgo promedio se calcularon a partir del residuo $e_{j,n}=T_{j,\mathrm{num}}(t_n)-T_{j,\mathrm{exp}}(t_n)$. Un sesgo positivo indica una sobreestimación sistemática de temperatura por parte del modelo.
+
+\begin{table}[H]
+\centering\small
+\caption{Discrepancias modelo--experimento durante todo el intervalo de simulación del ensayo 1.}
+\label{tab:ensayo1_errores_sensor}
+\begin{tabular}{lrr}
+\toprule
+Sensor & RMSE ($^{\circ}\mathrm{C}$) & Sesgo medio ($^{\circ}\mathrm{C}$) \\
+\midrule
+LM35 1 & $2{,}10$ & $+1{,}94$ \\
+LM35 2 & $0{,}90$ & $+0{,}62$ \\
+LM35 3 & $1{,}64$ & $-1{,}21$ \\
+LM35 4 & $2{,}26$ & $-1{,}56$ \\
+LM35 5 & $2{,}35$ & $-0{,}45$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{figuras_ensayo1/07_residuos.png}
+\caption{Residuos por LM35, definidos como temperatura simulada menos temperatura medida. Las tendencias temporales muestran diferencias sistemáticas, especialmente durante la redistribución inicial.}
+\label{fig:ensayo1_residuos}
+\end{figure}
+
+Por otro lado, para evaluar la evolución de la energía térmica global almacenada en la barra, se calculó la media espacial experimental aproximada mediante la regla del trapecio aplicada sobre las posiciones equiespaciadas de los cinco sensores:
+
+\begin{equation}
+\overline{T}_{\mathrm{exp,est}}(t)\simeq
+\frac{\tfrac12T_1(t)+T_2(t)+T_3(t)+T_4(t)+\tfrac12T_5(t)}{4}.
+\label{eq:ensayo1_media_estimada}
+\end{equation}
+
+Es importante destacar que esta expresión constituye una estimación aproximada supeditada al espaciamiento entre detectores y a la interpolación entre ellos, por lo que no debe interpretarse como una medición continua exacta del perfil real.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.94\linewidth]{figuras_ensayo1/05_temperatura_media.png}
+\caption{Comparación entre la media espacial del modelo, la media experimental estimada por integración trapezoidal de cinco sensores y el promedio aritmético de sus lecturas.}
+\label{fig:ensayo1_media}
+\end{figure}
+
+Al finalizar el registro, la media espacial experimental estimada es $26{,}025\,^{\circ}\mathrm{C}$, mientras que el modelo predice $26{,}602\,^{\circ}\mathrm{C}$.
+
+Finalmente, la capacidad del modelo para reproducir la igualación térmica interna se analizó a través de la evolución del contraste térmico máximo ($\Delta T_{\max}=T_{\max}-T_{\min}$). Experimentalmente, la diferencia máxima desciende desde $38{,}12\,^{\circ}\mathrm{C}$ al inicio de la simulación hasta $1{,}95\,^{\circ}\mathrm{C}$ al finalizar el registro.
+
+Como se observa en la Figura~\ref{fig:ensayo1_contraste}, el modelo numérico atenúa esta diferencia a un ritmo más rápido que el medido. Si bien logra reproducir cualitativamente la tendencia de homogeneización espacial, el modelo subestima la escala temporal de igualación interna.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.94\linewidth]{figuras_ensayo1/06_diferencias_entre_sensores.png}
+\caption{Disminución de la diferencia máxima entre las cinco temperaturas medidas y las temperaturas simuladas en esas mismas posiciones.}
+\label{fig:ensayo1_contraste}
+\end{figure}
+
+\subsection{Sensibilidad y limitaciones del ajuste}
+\label{subsec:ensayo1_sensibilidad}
+
+Se estudió, sin añadir nuevos parámetros libres al modelo físico, cómo varía el coeficiente calibrado cuando se cambia el instante inicial de la simulación o la extensión del intervalo de datos utilizado en el ajuste.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Sensibilidad del coeficiente $\beta$ al inicio numérico adoptado. En cada fila se vuelve a calibrar el ensayo 1; estos valores sirven para evaluar sensibilidad, no para elegir el inicio que minimice artificialmente el error.}
+\label{tab:ensayo1_sens_inicio}
+\begin{tabular}{rrr}
+\toprule
+$t_\star$ (s) & $\beta_\star$ ($10^{-4}\,\mathrm{s^{-1}}$) & RMSE ($^{\circ}\mathrm{C}$) \\
+\midrule
+6  & $6{,}114$ & $1{,}948$ \\
+8  & $6{,}217$ & $1{,}925$ \\
+10 & $5{,}984$ & $1{,}986$ \\
+12 & $6{,}458$ & $1{,}842$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Sensibilidad de $\beta$ a la duración de la ventana usada para calibrar el primer ensayo. El RMSE de cada fila corresponde solo a la ventana usada en esa calibración; no debe interpretarse como una comparación directa de calidad global entre filas.}
+\label{tab:ensayo1_sens_ventana}
+\begin{tabular}{rrr}
+\toprule
+Ventana (min) & $\beta_\star$ ($10^{-4}\,\mathrm{s^{-1}}$) & RMSE en la ventana ($^{\circ}\mathrm{C}$) \\
+\midrule
+10 & $3{,}291$ & $2{,}880$ \\
+20 & $5{,}369$ & $2{,}463$ \\
+30 & $5{,}955$ & $2{,}145$ \\
+Todo el registro & $6{,}217$ & $1{,}925$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La variación con la ventana evidencia que un único coeficiente constante no logra describir de igual manera todas las fases de la evolución; también puede reflejar limitaciones del perfil inicial y de la respuesta de los sensores. Por tanto, no se identifica por separado un coeficiente de convección, radiación o pérdidas por apoyos, ni se ajusta simultáneamente la difusividad.
+
+Como sensibilidad a la reconstrucción inicial, se comparó la interpolación lineal por tramos con una interpolación PCHIP que preserva la forma del perfil. Con el mismo $\beta_\star$ calibrado por el método lineal, la variante PCHIP produjo un RMSE de $1{,}874\,^{\circ}\mathrm{C}$, frente a $1{,}925\,^{\circ}\mathrm{C}$ de la reconstrucción lineal. La sensibilidad a la interpolación existe, aunque es menor que las discrepancias sistemáticas entre sensores. PCHIP se emplea aquí como contraste auxiliar, no como sustitución del método principal de interpolación estudiado.
+
+Finalmente, el DHT11 se encontraba fuera del sarcófago. Por indicación del docente se adoptó $T_{\infty,\mathrm{interior}}(t)\simeq T_{\mathrm{DHT11}}(t)$; esta igualdad es una hipótesis y no una comprobación experimental del ambiente interior. Tampoco se cuenta en este análisis con una calibración relativa documentada y una caracterización cuantitativa del retardo de los cinco LM35 con el montaje definitivo; por ello, los residuos no pueden atribuirse exclusivamente al modelo de difusión. La cuantización visible de las lecturas tampoco debe confundirse con toda la incertidumbre instrumental.
+
+\subsection{Alcance de los resultados y paso a la predicción}
+\label{subsec:ensayo1_alcance}
+
+El ensayo 1 confirma experimentalmente que los puntos inicialmente fríos pueden calentarse mientras la barra pierde temperatura en promedio y el perfil axial se uniformiza progresivamente. La formulación con conducción axial y pérdidas efectivas reproduce ambas tendencias, aunque presenta sesgos por posición y discrepancias temporales que obligan a discutir las hipótesis del modelo.
+
+El valor $\beta_\star=6{,}21735\times10^{-4}\,\mathrm{s^{-1}}$ queda definido como coeficiente de calibración del primer ensayo bajo el protocolo adoptado (inicio $8\,\mathrm{s}$, perfil lineal y ajuste con todo el registro). Para evaluar la capacidad predictiva exigida en la consigna, se utilizará ese mismo valor en el ensayo 2, cuyo perfil inicial será construido independientemente, \textbf{sin volver a ajustar $\beta$}. El RMSE obtenido aquí no es una validación independiente del modelo.
+
+\section{Predicción del ensayo 2 sin reajustar las pérdidas}
+\label{sec:ensayo2}
+
+\subsection{Cambio del perfil inicial y protocolo de predicción}
+\label{subsec:ensayo2_montaje}
+
+El objetivo del segundo ensayo fue evaluar si el mismo modelo de conducción axial reproduce una distribución térmica distinta de la utilizada en la calibración. Se conservaron la barra de cobre, las posiciones de los cinco sensores LM35, los apoyos y el sarcófago térmico, mientras que se modificó la ubicación de las fuentes empleadas para el calentamiento previo.
+
+En el ensayo 1, las fuentes se habían colocado aproximadamente a $40{,}95$ y $47{,}25\,\mathrm{cm}$ desde el extremo izquierdo. Para el ensayo 2 se ubicaron aproximadamente a $6{,}15\,\mathrm{cm}$ a cada lado del LM35 conectado a A3.
+% [MODIFICADO - PUNTO 1: COORDENADA NOMINAL DE A3]
+\textbf{Al adoptar $x_{\mathrm{A3}}^{\mathrm{nom}}=37{,}80\,\mathrm{cm}$ se obtienen coordenadas de las fuentes que son nominales, no mediciones axiales independientes.} Las ubicaciones describen el procedimiento anterior a la simulación: no se agregan fuentes activas a la ecuación diferencial durante la etapa de enfriamiento libre. Estas distancias se estiman como:
+
+\begin{equation}
+ x_{\mathrm{fuente},1}\simeq 31{,}65\,\mathrm{cm},
+ \qquad
+ x_{\mathrm{fuente},2}\simeq 43{,}95\,\mathrm{cm}.
+ \label{eq:ensayo2_fuentes}
+\end{equation}
+
+\begin{table}[H]
+\centering\small
+\caption{Posiciones nominales de los sensores y las fuentes de calentamiento del ensayo 2. Las posiciones de las fuentes son aproximadas.}
+\label{tab:ensayo2_geometria}
+\begin{tabular}{lr@{\qquad}lr}
+\toprule
+Elemento & $x$ (cm) & Elemento & $x$ (cm) \\
+\midrule
+LM35 A0 & $0{,}00$ & LM35 A1 & $12{,}60$ \\
+LM35 A2 & $25{,}20$ & Fuente izquierda & $31{,}65$ \\
+LM35 A3 & $37{,}80$ & Fuente derecha & $43{,}95$ \\
+LM35 A4 & $50{,}40$ & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Las coordenadas absolutas asignadas a las fuentes del ensayo 2 proceden de distancias relativas aproximadas respecto de A3 y de una posición nominal para ese sensor. No constituyen coordenadas físicas medidas de forma independiente.
+
+La diferencia entre perfiles también se comprueba en las lecturas cercanas al instante inicial adoptado: en el ensayo 1 el sensor A4 era el más caliente ($61{,}58\,^{\circ}\mathrm{C}$), mientras que en el ensayo 2 el máximo se registró en A3 ($62{,}56\,^{\circ}\mathrm{C}$). Ambos perfiles fueron reconstruidos por interpolación lineal por tramos utilizando las cinco lecturas de sus respectivos ensayos, sin estimar a partir de ellas la intensidad ni la extensión espacial exactas de las fuentes.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.93\linewidth]{figuras_ensayo2/09_comparacion_perfiles_iniciales.png}
+\caption{Comparación de los perfiles iniciales de ambos ensayos reconstruidos con el mismo método. El máximo de temperatura medida cambió de la posición A4 a la posición A3.}
+\label{fig:ensayo2_perfiles_comparados}
+\end{figure}
+
+La predicción se realizó sin recalibrar el coeficiente de pérdidas; se mantuvo
+
+\begin{equation}
+\boxed{\beta_2=\beta_1=6{,}21735\times10^{-4}\,\mathrm{s^{-1}}},
+\label{eq:ensayo2_beta_fijo}
+\end{equation}
+
+obtenido exclusivamente con el ensayo 1 mediante el criterio de mínimos cuadrados establecido en la sección precedente. También se mantuvieron la difusividad bibliográfica del cobre, los $21$ nodos, el esquema de Euler explícito, $\Delta t=2\,\mathrm{s}$ y las condiciones de Neumann homogéneas en ambos extremos. El único cambio requerido por la condición térmica de este ensayo fue el perfil inicial construido a partir de sus cinco mediciones.
+
+\subsection{Datos experimentales y condición inicial}
+\label{subsec:ensayo2_condicion_inicial}
+
+El archivo de adquisición, conservado con el nombre original \texttt{ensayo1\_2.txt}, contiene $1200$ registros desde $t_{\mathrm{exp}}=0$ hasta $2398{,}001\,\mathrm{s}$, con intervalos nominales de $2\,\mathrm{s}$. No se detectaron temperaturas LM35 faltantes; solo la primera lectura ambiental del DHT11 es no válida. La temperatura ambiente exterior registrada se encontró entre $23{,}0$ y $23{,}4\,^{\circ}\mathrm{C}$. Siguiendo el supuesto indicado por el docente, se utilizó como aproximación del ambiente interior del sarcófago.
+
+En ambos ensayos, las fuentes se retiraron aproximadamente $5\,\mathrm{s}$ después de comenzar la adquisición y luego se cerró el sarcófago. Para mantener un criterio temporal consistente, se adoptó la muestra $t_{\mathrm{exp}}=8{,}001\,\mathrm{s}$ como inicio de la evolución sin fuentes del segundo ensayo, con $t_{\mathrm{sim}}=t_{\mathrm{exp}}-8{,}001\,\mathrm{s}$. El instante exacto de finalización del cierre no se midió por separado; por eso, la muestra seleccionada es una elección documentada, no una medición del tiempo exacto de cierre. Las lecturas iniciales en los sensores, desde A0 hasta A4, fueron
+\begin{equation}
+\boldsymbol{T}_{\mathrm{LM35}}(0)=
+\bigl(29{,}81,\;34{,}21,\;53{,}76,\;62{,}56,\;56{,}21\bigr)\,^{\circ}\mathrm{C}.
+\label{eq:ensayo2_cinco_iniciales}
+\end{equation}
+La interpolación lineal por tramos de estos cinco datos proporcionó el perfil inicial de los $21$ nodos, sin aumentar el número de parámetros ajustados.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{figuras_ensayo2/01_temperaturas_experimentales.png}
+\caption{Lecturas originales del ensayo 2, incluyendo las cinco temperaturas axiales y la temperatura ambiental. La línea vertical indica el instante adoptado para comenzar la simulación sin fuentes.}
+\label{fig:ensayo2_experimental}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.93\linewidth]{figuras_ensayo2/03_perfil_inicial_y_fuentes.png}
+\caption{Perfil inicial reconstruido en los 21 nodos a partir de las cinco lecturas, con las posiciones aproximadas de ambas fuentes señaladas. La curva PCHIP se utiliza solo para estudiar sensibilidad de la reconstrucción.}
+\label{fig:ensayo2_perfil_inicial}
+\end{figure}
+
+\subsection{Evaluación predictiva de los cinco LM35}
+\label{subsec:ensayo2_prediccion_sensor}
+
+Se resolvió la misma ecuación del calor con pérdidas distribuidas utilizada en el ensayo 1, reemplazando únicamente el perfil inicial y las temperaturas ambientales registradas durante este segundo experimento. Se compararon las temperaturas numéricas en los mismos cinco lugares donde están instalados los LM35. El error global de predicción, calculado sin reajustar $\beta$, resultó
+\begin{equation}
+\boxed{\mathrm{RMSE}_{\mathrm{pred},2}=2{,}257\,^{\circ}\mathrm{C}}.
+\label{eq:ensayo2_rmse_global}
+\end{equation}
+Este error corresponde a una predicción independiente del coeficiente de calibración y debe distinguirse del RMSE de ajuste del primer ensayo, $1{,}925\,^{\circ}\mathrm{C}$. Los experimentos tienen condiciones iniciales distintas; la comparación de esos RMSE sirve como referencia, no como prueba de equivalencia estadística de ambos ensayos.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.93\linewidth,height=0.68\textheight,keepaspectratio]{figuras_ensayo2/02_comparacion_cinco_sensores.png}
+\caption{Temperaturas medidas y predichas en los cinco LM35 del ensayo 2. El único coeficiente de pérdidas utilizado es el calibrado con el ensayo 1.}
+\label{fig:ensayo2_cinco_sensores}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Errores predictivos por sensor en el ensayo 2, con $e=T_{\mathrm{num}}-T_{\mathrm{exp}}$ y $\beta$ fijo.}
+\label{tab:ensayo2_rmse_sensor}
+\begin{tabular}{lrr}
+\toprule
+Sensor & RMSE ($^{\circ}\mathrm{C}$) & Sesgo medio ($^{\circ}\mathrm{C}$) \\
+\midrule
+LM35 A0 & $2{,}738$ & $+2{,}469$ \\
+LM35 A1 & $0{,}683$ & $-0{,}087$ \\
+LM35 A2 & $2{,}807$ & $-2{,}380$ \\
+LM35 A3 & $2{,}830$ & $-2{,}268$ \\
+LM35 A4 & $1{,}272$ & $+0{,}909$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Se observan sesgos con signos opuestos según la posición: el modelo tiende a sobreestimar la temperatura cerca de A0 y a subestimarla cerca de A2 y A3. Estos residuos estructurados indican una discrepancia en la redistribución espacial, que no se elimina simplemente reproduciendo el enfriamiento promedio.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.93\linewidth,height=0.68\textheight,keepaspectratio]{figuras_ensayo2/07_residuos_prediccion.png}
+\caption{Residuos de predicción por sensor; no corresponden a un nuevo ajuste de parámetros.}
+\label{fig:ensayo2_residuos}
+\end{figure}
+
+\subsection{Enfriamiento global y homogeneización axial}
+\label{subsec:ensayo2_medias_y_contrastes}
+
+Para analizar por separado los dos fenómenos que plantea la pregunta física, se calculó la temperatura media espacial estimada mediante integración trapezoidal entre los cinco LM35 (Ec.~\eqref{eq:ensayo1_media_estimada}) y se comparó con la media espacial de la solución numérica en los $21$ nodos. La estimación experimental disminuyó de $48{,}385$ a $28{,}960\,^{\circ}\mathrm{C}$ durante el intervalo simulado; el modelo predijo $48{,}385$ a $28{,}967\,^{\circ}\mathrm{C}$. La coincidencia final es muy buena, aunque no garantiza una descripción correcta de las temperaturas en cada punto.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.93\linewidth]{figuras_ensayo2/05_temperatura_media.png}
+\caption{Evolución de las medias espaciales estimadas del experimento y de la simulación. El promedio aritmético de los cinco sensores se distingue de la media integrada.}
+\label{fig:ensayo2_media}
+\end{figure}
+
+La diferencia entre la temperatura máxima y mínima en las cinco posiciones observadas, $\Delta T(t)=\max_j T_j(t)-\min_j T_j(t)$, disminuyó desde $32{,}75$ hasta $1{,}95\,^{\circ}\mathrm{C}$ experimentalmente. El modelo también predice una reducción, pero mucho más rápida:
+
+\begin{table}[H]
+\centering\small
+\caption{Contraste térmico entre las mismas cinco posiciones: medición y predicción con $\beta$ sin reajuste. Los tiempos se cuentan desde el inicio numérico adoptado.}
+\label{tab:ensayo2_contraste}
+\begin{tabular}{rrr}
+\toprule
+$t_{\mathrm{sim}}$ (min) & $\Delta T_{\mathrm{exp}}$ ($^{\circ}\mathrm{C}$) & $\Delta T_{\mathrm{num}}$ ($^{\circ}\mathrm{C}$) \\
+\midrule
+$0$ & $32{,}75$ & $32{,}75$ \\
+$10$ & $7{,}82$ & $1{,}44$ \\
+$20$ & $4{,}40$ & $0{,}066$ \\
+Final ($\simeq39{,}83$) & $1{,}95$ & $0{,}00014$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.93\linewidth]{figuras_ensayo2/06_diferencias_entre_sensores.png}
+\caption{Contraste máximo entre los cinco sensores: el modelo atenúa las diferencias axiales con más rapidez que el experimento.}
+\label{fig:ensayo2_contraste}
+\end{figure}
+
+Una evidencia adicional de transferencia de energía hacia regiones inicialmente frías es que el LM35 A0 pasó de $29{,}81\,^{\circ}\mathrm{C}$ al iniciar la simulación a un máximo medido de $37{,}63\,^{\circ}\mathrm{C}$ cerca de $440\,\mathrm{s}$ de adquisición; A1 pasó de $34{,}21$ a $42{,}52\,^{\circ}\mathrm{C}$ cerca de $392\,\mathrm{s}$. Ambos sensores alcanzaron sus máximos varios minutos después de iniciado el enfriamiento sin fuentes. Este comportamiento es consistente con una transferencia de calor hacia las zonas inicialmente más frías.
+
+\subsection{Sensibilidad a la interpolación y límites de la predicción}
+\label{subsec:ensayo2_sensibilidad}
+
+En cumplimiento de la consigna, se repitió la predicción utilizando un perfil inicial PCHIP como variación auxiliar frente a la interpolación lineal por tramos, conservando exactamente el mismo coeficiente $\beta_1$ y todas las demás propiedades. Con PCHIP, el RMSE global del ensayo 2 fue $2{,}179\,^{\circ}\mathrm{C}$, frente a $2{,}257\,^{\circ}\mathrm{C}$ del perfil lineal principal. \textbf{No se recalibró el parámetro de pérdidas ni se seleccionó PCHIP para reducir artificialmente el error de la predicción principal.}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.93\linewidth]{figuras_ensayo2/08_sensibilidad_interpolacion.png}
+\caption{Sensibilidad del error predictivo instantáneo a la reconstrucción inicial, conservando fijo $\beta_1$.}
+\label{fig:ensayo2_sens_interp}
+\end{figure}
+
+Los resultados muestran que la formulación con un único coeficiente de pérdidas reproduce razonablemente el enfriamiento global, pero subestima la persistencia de las diferencias axiales durante la evolución. La posición real y la extensión de las zonas calentadas, la reconstrucción a partir de solo cinco puntos, las pérdidas no uniformes, los apoyos y el posible retardo o desplazamiento de calibración de los sensores son fuentes de discrepancia que los datos disponibles no permiten separar de manera inequívoca. La hipótesis $T_{\infty,\mathrm{interior}}\simeq T_{\mathrm{DHT11}}$ también se mantiene como simplificación indicada por el docente, no como medida independiente dentro del sarcófago.
+
+El protocolo de retiro de las fuentes fue confirmado como equivalente al del ensayo 1. El instante de $8{,}001\,\mathrm{s}$ se conserva como inicio numérico adoptado, sin afirmar que coincide exactamente con el final del cierre. No se dispone de registros independientes de calibración relativa y retardo de los LM35 con el montaje definitivo; esta limitación se discute en la Sec.~\ref{sec:discusion_general}.
+
+En consecuencia, el segundo ensayo aporta una evaluación predictiva independiente: el parámetro fue determinado solo con el primer experimento, y la discrepancia espacial observada en el segundo permite reconocer el alcance y las limitaciones del modelo físico propuesto.
+
+\section{Discusión general}
+\label{sec:discusion_general}
+
+\subsection{Redistribución axial y enfriamiento global}
+\label{subsec:discusion_fenomenos}
+
+La pregunta física planteada en este trabajo requiere distinguir dos efectos: el intercambio de energía entre regiones de la barra con distinta temperatura y la disminución de su energía térmica total por intercambio con el entorno. Los registros experimentales presentan ambos fenómenos. En los dos ensayos, las diferencias entre los cinco LM35 disminuyeron con el tiempo, mientras que las temperaturas medias espaciales estimadas descendieron de manera global. Además, algunos puntos inicialmente fríos aumentaron su temperatura antes de enfriarse, lo cual resulta compatible con la conducción desde las zonas inicialmente más calientes.
+
+El cambio de ubicación de las fuentes produjo perfiles iniciales diferentes: el máximo de temperatura entre las posiciones observadas se encontraba próximo a A4 en el ensayo 1 y a A3 en el ensayo 2 (Fig.~\ref{fig:ensayo2_perfiles_comparados}). De este modo, el segundo ensayo constituyó una prueba relevante de la capacidad predictiva del modelo, ya que no se repitió exactamente la condición inicial utilizada para calibrar el coeficiente de pérdidas.
+
+La formulación numérica distingue físicamente ambos mecanismos. El término de conducción $\alpha\,\partial^2T/\partial x^2$ redistribuye energía entre volúmenes de control, pero sus aportes interiores se cancelan al sumar los balances. En cambio, el término $-\beta(T-T_\infty)$ representa el intercambio térmico efectivo con el entorno y permite que disminuya la temperatura media espacial. Por ello, una buena descripción del enfriamiento medio no implica necesariamente que se describa con igual precisión la evolución de los gradientes axiales.
+
+\subsection{Calibración frente a predicción independiente}
+\label{subsec:discusion_calibracion}
+
+Para el ensayo 1 se obtuvo $\beta_\star=6{,}21735\times10^{-4}\,\mathrm{s^{-1}}$ al minimizar las diferencias cuadráticas entre el modelo y las cinco temperaturas medidas, manteniendo fija la difusividad bibliográfica. El error resultante fue $\mathrm{RMSE}_1=1{,}925\,^{\circ}\mathrm{C}$. Este valor cuantifica la calidad de una calibración, puesto que se utilizaron las observaciones del mismo ensayo para determinar $\beta$.
+
+Para el ensayo 2 se conservó exactamente ese coeficiente, sin emplear sus temperaturas para reajustar parámetros. El error de predicción fue $\mathrm{RMSE}_2=2{,}257\,^{\circ}\mathrm{C}$. La proximidad de ambos errores globales muestra que el modelo mantiene una capacidad descriptiva razonable al cambiar el perfil inicial; sin embargo, los residuos por sensor presentan sesgos de distinto signo (Tablas~\ref{tab:ensayo1_errores_sensor} y~\ref{tab:ensayo2_rmse_sensor}). Por lo tanto, los RMSE globales no deben interpretarse aisladamente como una demostración de precisión espacial uniforme.
+
+La diferencia entre ambos comportamientos es particularmente clara en el segundo ensayo. Al finalizar, la temperatura media espacial estimada a partir de los cinco sensores fue $28{,}960\,^{\circ}\mathrm{C}$, mientras que el modelo predijo $28{,}967\,^{\circ}\mathrm{C}$ (Fig.~\ref{fig:ensayo2_media}). No obstante, a los $10\,\mathrm{min}$ de simulación la diferencia máxima entre sensores seguía siendo $7{,}82\,^{\circ}\mathrm{C}$ en las mediciones, frente a $1{,}44\,^{\circ}\mathrm{C}$ en el cálculo; a los $20\,\mathrm{min}$ los valores fueron $4{,}40\,^{\circ}\mathrm{C}$ y $0{,}066\,^{\circ}\mathrm{C}$, respectivamente (Tabla~\ref{tab:ensayo2_contraste}). La concordancia en la media final, por consiguiente, \textbf{no equivale a una predicción correcta del proceso de homogeneización axial}.
+
+\subsection{Escalas características y persistencia de los contrastes}
+\label{subsec:discusion_escalas}
+
+Con la difusividad bibliográfica utilizada, $\alpha\simeq1{,}15955\times10^{-4}\,\mathrm{m^2/s}$, la escala temporal del primer modo axial de una barra ideal con extremos aislados es $\tau_{\mathrm{axial}}=L^2/(\pi^2\alpha)\simeq3{,}70\,\mathrm{min}$. Para el coeficiente calibrado, la escala característica del enfriamiento global es $\tau_\beta=1/\beta_\star\simeq26{,}8\,\mathrm{min}$. La separación de estas escalas es coherente con que la simulación reduzca las diferencias axiales antes de alcanzar la temperatura del ambiente.
+
+Sin embargo, en el segundo ensayo las diferencias entre sensores se mantuvieron apreciables durante más tiempo que en la predicción. Esta discrepancia no autoriza por sí sola a modificar la difusividad del cobre: la consigna exige conservar inicialmente su valor bibliográfico y ajustar, como máximo, un coeficiente global de pérdidas. La reconstrucción del estado inicial a partir de solo cinco posiciones no describe posibles máximos locales entre sensores, y el montaje real puede presentar efectos adicionales no representados por las hipótesis del modelo.
+
+\subsection{Limitaciones físicas, experimentales y numéricas}
+\label{subsec:discusion_limitaciones}
+
+El análisis de sensibilidad del ensayo 1 indicó que el coeficiente calibrado depende de la ventana temporal de ajuste: al emplear los primeros $10\,\mathrm{min}$ se obtuvo aproximadamente $3{,}29\times10^{-4}\,\mathrm{s^{-1}}$, mientras que al utilizar todo el registro se obtuvo $6{,}22\times10^{-4}\,\mathrm{s^{-1}}$ (Tabla~\ref{tab:ensayo1_sens_ventana}). Esta dependencia señala una limitación de la descripción mediante un coeficiente efectivo constante. El valor adoptado no debe confundirse con una propiedad intrínseca del cobre ni identificarse exclusivamente con convección: puede agrupar intercambios por las superficies, los apoyos y otras características del montaje.
+
+La adquisición se inició cuando las fuentes todavía suministraban calor y ambas se retiraron aproximadamente $5\,\mathrm{s}$ después del comienzo del registro. En cada ensayo se tomó como condición inicial la primera muestra próxima a $8\,\mathrm{s}$, después de dicho retiro y del cierre del sarcófago. Esta selección respeta la separación entre el calentamiento previo y la evolución sin fuentes activas, aunque el instante exacto en que terminó el cierre no se cronometró de forma independiente. La sensibilidad temporal evaluada para el primer ensayo permite valorar el efecto de esa elección, sin presentar el instante adoptado como una medición exacta.
+
+El DHT11 se encontraba fuera del sarcófago. Por indicación del docente se supuso que su lectura aproximaba la temperatura ambiental interior; se trata de una hipótesis de modelización, no de una igualdad verificada experimentalmente. Asimismo, no se dispone de una caracterización independiente y cuantitativa del retardo de respuesta ni de una calibración relativa completa de los cinco LM35 con su montaje definitivo. Por ello, no es posible atribuir de modo único los residuos observados a errores en la conducción axial, al término de pérdidas, a la respuesta de los sensores o a una combinación de estos efectos. La resolución visible de las lecturas tampoco sustituye una estimación de incertidumbre instrumental.
+
+La ausencia de posiciones axiales medidas independientemente introduce una limitación adicional: una diferencia entre las coordenadas reales y las asignadas a la malla puede modificar tanto la comparación punto a punto como la media espacial estimada. De acuerdo con la Sec.~\ref{subsec:incertidumbres_instrumentales}, tampoco se conoce una incertidumbre instrumental total que permita separar inequívocamente los residuos por origen. Por lo tanto, no se atribuye todo el desacuerdo al modelo de conducción.
+
+
+En cuanto al procedimiento computacional, la verificación modal, el refinamiento espacial y temporal y la conservación de energía sin pérdidas respaldan la implementación del método (Sec.~\ref{sec:verificacion_numerica}). El esquema explícito no requiere resolver iterativamente un sistema algebraico en cada paso, por lo que no introduce un error de tolerancia iterativa de ese tipo; sí presenta errores de discretización que se evaluaron mediante refinamiento. La condición suficiente de estabilidad se satisfizo con $\Delta t=2\,\mathrm{s}$. Estas comprobaciones verifican la resolución numérica de las ecuaciones elegidas, pero no eliminan las diferencias entre esas ecuaciones y el sistema físico experimental.
+
+\section{Conclusiones}
+\label{sec:conclusiones}
+
+Se estudió la redistribución axial de temperatura en una barra de cobre mediante dos ensayos experimentales de aproximadamente $40\,\mathrm{min}$ con perfiles iniciales diferentes. Se formuló un modelo unidimensional de conducción con pérdidas térmicas distribuidas, condiciones de Neumann homogéneas en los extremos y propiedades bibliográficas constantes del cobre. La resolución mediante diferencias finitas explícitas, fundamentada en balances conservativos por volúmenes de control, fue sometida a pruebas independientes de estabilidad, solución modal, refinamiento y balance energético.
+
+El primer ensayo permitió calibrar un único coeficiente efectivo de pérdidas, $\beta_\star=6{,}21735\times10^{-4}\,\mathrm{s^{-1}}$, con un RMSE global de $1{,}925\,^{\circ}\mathrm{C}$. Manteniendo ese valor sin reajustarlo, el segundo ensayo produjo un RMSE predictivo de $2{,}257\,^{\circ}\mathrm{C}$. De este modo se cumplió la distinción entre calibración y predicción exigida en la consigna.
+
+Las mediciones mostraron el calentamiento transitorio de algunas regiones inicialmente frías, la disminución progresiva de las diferencias entre sensores y el descenso de la temperatura media espacial estimada. El modelo reprodujo razonablemente el enfriamiento global, incluida una buena coincidencia de la media espacial al final del segundo ensayo, pero predijo una desaparición de los contrastes axiales mucho más rápida que la observada. La respuesta a la pregunta física del trabajo es, por tanto, \textbf{parcial}: la formulación explica cualitativamente ambos fenómenos, aunque su precisión cuantitativa es mayor para el enfriamiento global que para la redistribución espacial.
+
+Finalmente, la sensibilidad del parámetro de pérdidas a la ventana de calibración y los residuos sistemáticos por posición delimitan el alcance del modelo con un único $\beta$ constante. Entre las principales limitaciones se encuentran la reconstrucción del perfil inicial a partir de cinco puntos, el ambiente interior no medido de forma independiente y la falta de caracterización cuantitativa de calibración y retardo de los LM35. Estas limitaciones deben conservarse explícitas al interpretar el coeficiente obtenido y al valorar la capacidad predictiva del modelo, sin introducir ajustes adicionales no sustentados por mediciones independientes.
+
+\section{Reproducibilidad, código y contribuciones}
+\label{sec:reproducibilidad}
+
+La simulación se estructuró en cuatro archivos de Python: \texttt{parameters.py} (parámetros físicos y espaciales), \texttt{solver.py} (ecuaciones y esquema de Euler explícito), \texttt{graphics.py} (generación de figuras) y \texttt{main.py} (lectura de datos, ajuste de $\beta$ y predicción). Los archivos experimentales de ambos ensayos se conservaron para permitir repetir los cálculos. El coeficiente global de pérdidas se calibró exclusivamente con el ensayo 1, y la evaluación del ensayo 2 se realizó con el valor fijo de la Ec.~\eqref{eq:ensayo2_beta_fijo}.
+
+El código utilizado para el procesamiento de los datos experimentales
+y la resolución numérica del modelo se encuentra disponible en el
+siguiente repositorio: \url{https://github.com/carrizolujan88/Trabajo_Final_LaboII}.
+
+El entorno de ejecución fue Python [3.8.0 (tags/v3.8.0:fa919fd, Oct 14 2019, 19:21:23) [MSC v.1916 32 bit (Intel)]], con las bibliotecas de NumPy [1.24.4] y Matplotlib [3.7.5]
+
+\subsection{Contribuciones de los integrantes}
+
+Ambos integrantes participaron en el montaje de los sensores LM35 sobre la barra de cobre. Salva se encargó de realizar las conexiones con la placa Arduino UNO y, posteriormente, del análisis de los resultados obtenidos y la elaboración de las conclusiones. Por su parte, Carrizo se encargó de completar y organizar la información restante del trabajo, así como de la elaboración y edición del informe utilizando LaTeX.
+
+\begin{thebibliography}{99}
+\bibitem{incropera}
+Gutiérrez, J.(2026). \textit{Diferencias Finitas} [Diapositivas de clase]. Facultad de Ciencias Exactas, Universidad Nacional de Salta
+
+\bibitem{cobre_propiedades}
+Zheng, J. y colaboradores (2019). ``Optimization of the Melting Performance of a Thermal Energy Storage Unit with Fractal Net Fins''. \textit{Processes}, 7(1), 42, Tabla 1 (propiedades termofísicas del cobre). \url{https://doi.org/10.3390/pr7010042}.
+
+\bibitem{ti_lm35}
+Texas Instruments. \textit{LM35 Precision Centigrade Temperature Sensors}, hoja de datos, revisión H. \url{https://www.ti.com/lit/ds/symlink/lm35.pdf}.
+
+\bibitem{arduino_adc}
+Arduino. \textit{Read Analog Voltage}, documentación del convertidor analógico-digital. \url{https://docs.arduino.cc/built-in-examples/basics/ReadAnalogVoltage}.
+
+\end{thebibliography}
+
+\appendix
+\section{Fotografias del montaje experimental}
+\IfFileExists{montaje.jpeg}{%
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.5\linewidth]{montaje.jpeg}
+\caption{Vista general del montaje: barra maciza de cobre fijada dentro del sarcófago aislado con fibra de vidrio. Conexiones de los sensores LM35 a la placa ArduinoUNO.}
+\label{fig:montaje}
+\end{figure}
+}{%
+}
+\end{document}
+
+
